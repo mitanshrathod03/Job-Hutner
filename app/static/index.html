@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Job Hunter — High-Volume Career Engine</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="masthead">
+      <div class="masthead-meta">
+        <span>VOL. II · HIGH-VOLUME ENGINE</span>
+        <span id="masthead-date">LOCAL-FIRST CAREER LEDGER</span>
+        <span>FASTAPI + SQLITE</span>
+      </div>
+      <div class="masthead-title-row">
+        <div>
+          <h1 class="masthead-title">The Job Hunter</h1>
+          <p class="masthead-subtitle">Multi-page live search across Remote, Hybrid &amp; Onsite roles in India &amp; global feeds.</p>
+        </div>
+        <div class="masthead-actions">
+          <button id="theme-toggle-btn" class="btn btn-secondary" type="button" aria-label="Toggle dark or light theme">Dark Mode</button>
+          <button id="export-csv-btn" class="btn btn-secondary" type="button">Export CSV</button>
+          <button id="open-create-btn" class="btn btn-primary" type="button">+ Log Opportunity</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="scrape-bar" aria-label="Fetch Live Jobs">
+      <form id="scrape-form" class="scrape-form">
+        <div class="scrape-field scrape-query">
+          <label for="scrape-query">LIVE KEYWORD</label>
+          <input id="scrape-query" type="text" value="Python" maxlength="60" placeholder="Python, Full Stack, AI…" required />
+        </div>
+        <div class="scrape-field">
+          <span class="scrape-label">WORK MODES</span>
+          <div class="mode-toggles" role="group" aria-label="Scrape work modes">
+            <label class="mode-chip"><input type="checkbox" name="scrape_mode" value="remote" checked /> Remote</label>
+            <label class="mode-chip"><input type="checkbox" name="scrape_mode" value="hybrid" checked /> Hybrid</label>
+            <label class="mode-chip"><input type="checkbox" name="scrape_mode" value="onsite" checked /> Onsite</label>
+          </div>
+        </div>
+        <div class="scrape-field">
+          <label for="scrape-city">CITY</label>
+          <select id="scrape-city">
+            <option value="All India">All India</option>
+            <option value="Bengaluru">Bengaluru</option>
+            <option value="Mumbai">Mumbai</option>
+            <option value="Delhi">Delhi</option>
+            <option value="Hyderabad">Hyderabad</option>
+            <option value="Pune">Pune</option>
+          </select>
+        </div>
+        <div class="scrape-field scrape-stipend">
+          <label for="scrape-stipend">MIN ₹/MO</label>
+          <input id="scrape-stipend" type="number" min="0" max="500000" step="1000" value="8000" />
+        </div>
+        <div class="scrape-field scrape-pages">
+          <label for="scrape-pages">PAGES</label>
+          <select id="scrape-pages">
+            <option value="2">2 Pages</option>
+            <option value="4" selected>4 Pages</option>
+            <option value="5">5 Pages</option>
+          </select>
+        </div>
+        <div class="scrape-submit">
+          <button id="scrape-btn" class="btn btn-accent" type="submit">Fetch New Jobs</button>
+        </div>
+      </form>
+
+      <div class="preset-bar" aria-label="Preset Keyword Packs">
+        <span class="preset-label">PRESET PACKS:</span>
+        <button class="preset-btn" data-pack="python,ai" type="button">Python &amp; AI</button>
+        <button class="preset-btn" data-pack="react,full-stack" type="button">Full Stack / React</button>
+        <button class="preset-btn" data-pack="backend,fastapi" type="button">Backend / APIs</button>
+        <button class="preset-btn" data-pack="flutter,mobile" type="button">Mobile / Flutter</button>
+      </div>
+      <p id="scrape-status" class="scrape-status" aria-live="polite"></p>
+    </section>
+
+    <section class="ledger-strip" aria-label="Pipeline Summary">
+      <div class="ledger-cell">
+        <span class="ledger-label">TOTAL</span>
+        <strong class="ledger-value" id="stat-total">0</strong>
+      </div>
+      <div class="ledger-cell">
+        <span class="ledger-label">SAVED</span>
+        <strong class="ledger-value" id="stat-saved">0</strong>
+      </div>
+      <div class="ledger-cell">
+        <span class="ledger-label">APPLIED</span>
+        <strong class="ledger-value" id="stat-applied">0</strong>
+      </div>
+      <div class="ledger-cell">
+        <span class="ledger-label">INTERVIEWING</span>
+        <strong class="ledger-value accent-text" id="stat-interviewing">0</strong>
+      </div>
+      <div class="ledger-cell">
+        <span class="ledger-label">OFFERS</span>
+        <strong class="ledger-value" id="stat-offer">0</strong>
+      </div>
+      <div class="ledger-cell">
+        <span class="ledger-label">AVG MIDPOINT</span>
+        <strong class="ledger-value" id="stat-avg">—</strong>
+      </div>
+    </section>
+
+    <section class="toolbar" aria-label="Filter Opportunities">
+      <div class="search-wrap">
+        <label class="sr-only" for="search-input">Search roles, companies, or tags</label>
+        <input id="search-input" type="search" placeholder="Filter by role, company, location, or tag…" autocomplete="off" />
+      </div>
+
+      <div class="status-pills" role="group" aria-label="Filter by status">
+        <button class="pill is-active" data-status="" type="button">All</button>
+        <button class="pill" data-status="saved" type="button">Saved</button>
+        <button class="pill" data-status="applied" type="button">Applied</button>
+        <button class="pill" data-status="interviewing" type="button">Interviewing</button>
+        <button class="pill" data-status="offer" type="button">Offer</button>
+        <button class="pill" data-status="archived" type="button">Archived</button>
+      </div>
+
+      <div class="filter-controls">
+        <select id="role-type-select" aria-label="Role type">
+          <option value="">All Roles</option>
+          <option value="internship">Internships Only</option>
+          <option value="fresher">Full-Time Fresher</option>
+        </select>
+
+        <select id="mode-select" aria-label="Work mode">
+          <option value="">All modes</option>
+          <option value="remote">Remote</option>
+          <option value="hybrid">Hybrid</option>
+          <option value="onsite">Onsite</option>
+        </select>
+
+        <div class="salary-slider-wrap">
+          <label for="salary-slider" class="mono">MIN: <span id="salary-slider-val">₹0L/yr</span></label>
+          <input id="salary-slider" type="range" min="0" max="1200000" step="100000" value="0" />
+        </div>
+      </div>
+    </section>
+
+    <div id="bulk-bar" class="bulk-bar is-hidden" aria-label="Bulk Actions">
+      <span id="bulk-count" class="mono">0 SELECTED</span>
+      <button id="bulk-apply-btn" class="btn btn-primary btn-sm" type="button">Mark Applied</button>
+      <button id="bulk-export-btn" class="btn btn-secondary btn-sm" type="button">Export Selected CSV</button>
+      <button id="bulk-clear-btn" class="btn btn-secondary btn-sm" type="button">Clear</button>
+    </div>
+
+    <main class="editorial-grid">
+      <section class="index-column" aria-label="Job Index">
+        <div class="column-header">
+          <label class="select-page-label">
+            <input id="select-page-cb" type="checkbox" />
+            <span>INDEX</span>
+          </label>
+          <span id="result-count" class="mono">0 ENTRIES</span>
+        </div>
+        <ul id="job-list" class="job-list"></ul>
+        <div class="pagination-bar" aria-label="Pagination">
+          <button id="prev-page-btn" class="btn btn-secondary btn-sm" type="button">← Prev</button>
+          <span id="page-info" class="mono">PAGE 1 OF 1</span>
+          <button id="next-page-btn" class="btn btn-secondary btn-sm" type="button">Next →</button>
+        </div>
+      </section>
+
+      <section class="detail-column" aria-label="Opportunity Brief">
+        <div class="column-header">
+          <span>DISPATCH BRIEF</span>
+          <span id="detail-updated" class="mono">—</span>
+        </div>
+        <div id="detail-empty" class="detail-empty">
+          <p>Select an entry from the index to inspect its brief, update pipeline status, or record interview notes.</p>
+        </div>
+        <article id="detail-card" class="detail-card is-hidden">
+          <div class="detail-top-meta">
+            <span id="detail-company" class="detail-company"></span>
+            <div class="badge-group">
+              <span id="detail-match-badge" class="match-badge"></span>
+              <span id="detail-status-badge" class="status-badge"></span>
+            </div>
+          </div>
+          <h2 id="detail-title" class="detail-title"></h2>
+
+          <dl class="detail-facts">
+            <div>
+              <dt>LOCATION</dt>
+              <dd id="detail-location"></dd>
+            </div>
+            <div>
+              <dt>WORK MODE</dt>
+              <dd id="detail-mode"></dd>
+            </div>
+            <div>
+              <dt>COMPENSATION</dt>
+              <dd id="detail-salary" class="mono"></dd>
+            </div>
+            <div>
+              <dt>LISTING</dt>
+              <dd id="detail-url-wrap">—</dd>
+            </div>
+          </dl>
+
+          <div id="detail-tags" class="tag-row"></div>
+
+          <div class="detail-controls">
+            <label for="detail-status-select" class="field-label">PIPELINE STAGE</label>
+            <select id="detail-status-select">
+              <option value="saved">Saved</option>
+              <option value="applied">Applied</option>
+              <option value="interviewing">Interviewing</option>
+              <option value="offer">Offer</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+
+          <div class="detail-notes-block">
+            <label for="detail-notes" class="field-label">FIELD NOTES &amp; INTERVIEW LOG</label>
+            <textarea id="detail-notes" rows="6" maxlength="4000" placeholder="Record recruiter contacts, architecture prompts, or compensation details…"></textarea>
+            <div class="detail-actions">
+              <button id="save-notes-btn" class="btn btn-primary" type="button">Save Notes</button>
+              <button id="copy-cover-btn" class="btn btn-secondary" type="button">Copy Cover Note</button>
+              <button id="delete-job-btn" class="btn btn-danger" type="button">Delete Entry</button>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <dialog id="create-dialog" class="modal">
+    <form id="create-form" class="modal-form" method="dialog">
+      <div class="modal-header">
+        <h2>Log New Opportunity</h2>
+        <button id="close-create-btn" class="btn-icon" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-title">Role Title *</label>
+          <input id="f-title" name="title" type="text" required minlength="2" maxlength="140" placeholder="Staff Backend Engineer" />
+        </div>
+        <div class="field">
+          <label for="f-company">Company *</label>
+          <input id="f-company" name="company" type="text" required minlength="1" maxlength="100" placeholder="Gridbricks" />
+        </div>
+        <div class="field">
+          <label for="f-location">Location</label>
+          <input id="f-location" name="location" type="text" maxlength="100" value="Remote (India)" />
+        </div>
+        <div class="field">
+          <label for="f-mode">Work Mode</label>
+          <select id="f-mode" name="work_mode">
+            <option value="remote">Remote</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="onsite">Onsite</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-sal-min">Salary Min (INR/yr)</label>
+          <input id="f-sal-min" name="salary_min" type="number" min="0" max="5000000" step="10000" placeholder="300000" />
+        </div>
+        <div class="field">
+          <label for="f-sal-max">Salary Max (INR/yr)</label>
+          <input id="f-sal-max" name="salary_max" type="number" min="0" max="5000000" step="10000" placeholder="600000" />
+        </div>
+        <div class="field">
+          <label for="f-status">Initial Stage</label>
+          <select id="f-status" name="status">
+            <option value="saved">Saved</option>
+            <option value="applied">Applied</option>
+            <option value="interviewing">Interviewing</option>
+            <option value="offer">Offer</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-url">Listing URL (http/https)</label>
+          <input id="f-url" name="url" type="url" maxlength="500" placeholder="https://internshala.com/..." />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-tags">Tags (comma-separated)</label>
+        <input id="f-tags" name="tags" type="text" placeholder="python, fastapi, security" />
+      </div>
+
+      <div class="field">
+        <label for="f-notes">Initial Notes</label>
+        <textarea id="f-notes" name="notes" rows="3" maxlength="4000" placeholder="Key requirements, referral contact, or next step…"></textarea>
+      </div>
+
+      <p id="form-error" class="form-error" aria-live="polite"></p>
+
+      <div class="modal-footer">
+        <button id="cancel-create-btn" class="btn btn-secondary" type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Add to Ledger</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
