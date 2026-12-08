@@ -1,6 +1,6 @@
 "use strict";
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 const MATCH_KEYWORDS = [
   "python", "ai", "fastapi", "react", "typescript", "javascript",
   "node", "sql", "backend", "full stack", "fullstack", "api", "llm",
@@ -21,7 +21,7 @@ const state = {
 };
 
 const els = {
-  mastheadDate: document.getElementById("masthead-date"),
+  demoBadge: document.getElementById("demo-badge"),
   themeToggleBtn: document.getElementById("theme-toggle-btn"),
   statTotal: document.getElementById("stat-total"),
   statSaved: document.getElementById("stat-saved"),
@@ -36,7 +36,6 @@ const els = {
   scrapePages: document.getElementById("scrape-pages"),
   scrapeBtn: document.getElementById("scrape-btn"),
   scrapeStatus: document.getElementById("scrape-status"),
-  presetBtns: document.querySelectorAll(".preset-btn[data-pack]"),
   exportCsvBtn: document.getElementById("export-csv-btn"),
   searchInput: document.getElementById("search-input"),
   roleTypeSelect: document.getElementById("role-type-select"),
@@ -458,25 +457,7 @@ function bindEvents() {
       work_modes: checkedModes,
       city: els.scrapeCity.value || "All India",
       min_stipend: Number(els.scrapeStipend.value || 0),
-      max_pages: Number(els.scrapePages.value || 4),
-    });
-  });
-
-  els.presetBtns.forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const pack = (btn.dataset.pack || "").split(",").filter(Boolean);
-      const checkedModes = Array.from(
-        document.querySelectorAll('input[name="scrape_mode"]:checked')
-      ).map((el) => el.value);
-      els.scrapeQuery.value = pack[0] || "python";
-      await runScrape({
-        query: pack[0] || "python",
-        queries: pack,
-        work_modes: checkedModes.length ? checkedModes : ["remote", "hybrid", "onsite"],
-        city: els.scrapeCity.value || "All India",
-        min_stipend: Number(els.scrapeStipend.value || 0),
-        max_pages: Number(els.scrapePages.value || 4),
-      });
+      max_pages: Number(els.scrapePages.value || 2),
     });
   });
 
@@ -682,17 +663,10 @@ function bindEvents() {
 (function init() {
   const savedTheme = localStorage.getItem("jh_theme") || "light";
   applyTheme(savedTheme);
-  const today = new Date().toLocaleDateString("en-US", {
-    weekday: "short",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-  els.mastheadDate.textContent = today.toUpperCase();
   apiJson("/api/health")
     .then((h) => {
-      if (h && h.demo_mode) {
-        els.mastheadDate.textContent = `${today.toUpperCase()} · READ-ONLY PUBLIC DEMO`;
+      if (h && h.demo_mode && els.demoBadge) {
+        els.demoBadge.classList.remove("is-hidden");
       }
     })
     .catch(() => {});

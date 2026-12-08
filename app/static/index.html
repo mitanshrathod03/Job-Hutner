@@ -9,15 +9,10 @@
 <body>
   <div class="page-shell">
     <header class="masthead">
-      <div class="masthead-meta">
-        <span>VOL. II · HIGH-VOLUME ENGINE</span>
-        <span id="masthead-date">LOCAL-FIRST CAREER LEDGER</span>
-        <span>FASTAPI + SQLITE</span>
-      </div>
       <div class="masthead-title-row">
         <div>
           <h1 class="masthead-title">The Job Hunter</h1>
-          <p class="masthead-subtitle">Multi-page live search across Remote, Hybrid &amp; Onsite roles in India &amp; global feeds.</p>
+          <p class="masthead-subtitle">Live search across Remote, Hybrid &amp; Onsite roles in India &amp; global feeds. <span id="demo-badge" class="mode-badge is-hidden">READ-ONLY DEMO</span></p>
         </div>
         <div class="masthead-actions">
           <button id="theme-toggle-btn" class="btn btn-secondary" type="button" aria-label="Toggle dark or light theme">Dark Mode</button>
@@ -59,23 +54,16 @@
         <div class="scrape-field scrape-pages">
           <label for="scrape-pages">PAGES</label>
           <select id="scrape-pages">
-            <option value="2">2 Pages</option>
-            <option value="4" selected>4 Pages</option>
-            <option value="5">5 Pages</option>
+            <option value="1">1 Page</option>
+            <option value="2" selected>2 Pages</option>
+            <option value="3">3 Pages</option>
+            <option value="4">4 Pages</option>
           </select>
         </div>
         <div class="scrape-submit">
           <button id="scrape-btn" class="btn btn-accent" type="submit">Fetch New Jobs</button>
         </div>
       </form>
-
-      <div class="preset-bar" aria-label="Preset Keyword Packs">
-        <span class="preset-label">PRESET PACKS:</span>
-        <button class="preset-btn" data-pack="python,ai" type="button">Python &amp; AI</button>
-        <button class="preset-btn" data-pack="react,full-stack" type="button">Full Stack / React</button>
-        <button class="preset-btn" data-pack="backend,fastapi" type="button">Backend / APIs</button>
-        <button class="preset-btn" data-pack="flutter,mobile" type="button">Mobile / Flutter</button>
-      </div>
       <p id="scrape-status" class="scrape-status" aria-live="polite"></p>
     </section>
 
