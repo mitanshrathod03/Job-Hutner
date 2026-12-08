@@ -23,7 +23,9 @@ _USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 
 
 def _slugify(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    normalized = text.strip().lower()
+    normalized = normalized.replace("c++", "c-plus-plus").replace("c#", "c-sharp")
+    return re.sub(r"[^a-z0-9]+", "-", normalized).strip("-")
 
 
 def _assert_allowed_url(url: str) -> str:
@@ -142,7 +144,7 @@ def build_internshala_urls(
     query: str,
     work_modes: Iterable[WorkMode],
     city: str,
-    max_pages: int = 4,
+    max_pages: int = 2,
 ) -> list[tuple[str, bool, str]]:
     q_slug = _slugify(query) or "software"
     city_slug = _slugify(city)
@@ -193,7 +195,6 @@ def _parse_remoteok_json(
             continue
         sal_min = item.get("salary_min")
         sal_max = item.get("salary_max")
-        # Convert USD annual to rough INR annual if provided
         inr_min = int(sal_min * 84) if isinstance(sal_min, (int, float)) and sal_min > 0 else None
         inr_max = int(sal_max * 84) if isinstance(sal_max, (int, float)) and sal_max > 0 else None
         if inr_min and inr_max and inr_max < inr_min:
@@ -270,12 +271,11 @@ async def scrape_live_jobs(
     work_modes: list[WorkMode],
     city: str,
     min_stipend: int,
-    max_pages: int = 4,
+    max_pages: int = 2,
     queries: Optional[list[str]] = None,
     transport: Optional[httpx.AsyncBaseTransport] = None,
-    polite_delay: float = 0.35,
 ) -> tuple[list[JobCreate], dict[str, str]]:
-    """Paginate Internshala (pages 1..max_pages) + RemoteOK & Arbeitnow JSON feeds."""
+    """Fetch Internshala (parallel pages), RemoteOK, and Arbeitnow concurrently via asyncio.gather."""
     allowed_modes = set(work_modes) if work_modes else {WorkMode.REMOTE, WorkMode.HYBRID, WorkMode.ONSITE}
     keyword_list = [q.strip() for q in (queries or [query]) if q and q.strip()][:4]
 
@@ -296,55 +296,76 @@ async def scrape_live_jobs(
                 added += 1
         return added
 
+    sem = asyncio.Semaphore(6)
+
     async with httpx.AsyncClient(
         headers={"User-Agent": _USER_AGENT},
-        timeout=12.0,
+        timeout=10.0,
         follow_redirects=False,
         transport=transport,
     ) as client:
-        internshala_hits = 0
-        for idx, (url, is_job, kw) in enumerate(targets):
-            if idx > 0 and polite_delay > 0:
-                await asyncio.sleep(polite_delay)
-            try:
+
+        async def _fetch_internshala_page(url: str, is_job: bool, kw: str) -> list[JobCreate]:
+            async with sem:
                 resp = await client.get(url)
                 if resp.status_code == 200:
-                    parsed = parse_internshala_html(
+                    return parse_internshala_html(
                         resp.text,
                         query=kw,
                         allowed_modes=allowed_modes,
                         min_stipend=min_stipend,
                         is_fresher_job=is_job,
                     )
-                    internshala_hits += _add_unique(parsed)
-                elif resp.status_code in {301, 302} and "internshala" not in source_status:
-                    # Stop paginating a category if Internshala redirects past last page
-                    continue
-            except httpx.HTTPError as exc:
-                source_status["internshala"] = f"error: {type(exc).__name__}"
+                return []
 
-        if "internshala" not in source_status:
-            source_status["internshala"] = f"ok ({internshala_hits} matched)"
+        async def _fetch_remoteok() -> tuple[str, list[JobCreate]]:
+            try:
+                resp = await client.get(_assert_allowed_url("https://remoteok.com/api"))
+                if resp.status_code == 200:
+                    return "ok", _parse_remoteok_json(resp.json(), keyword_list, allowed_modes)
+                return f"skipped (HTTP {resp.status_code})", []
+            except (httpx.HTTPError, ValueError):
+                return "skipped (unreachable)", []
 
-        # Public JSON feeds: RemoteOK + Arbeitnow
-        try:
-            rok_resp = await client.get(_assert_allowed_url("https://remoteok.com/api"))
-            if rok_resp.status_code == 200:
-                rok_hits = _add_unique(_parse_remoteok_json(rok_resp.json(), keyword_list, allowed_modes))
-                source_status["remoteok"] = f"ok ({rok_hits} matched)"
-            else:
-                source_status["remoteok"] = f"skipped (HTTP {rok_resp.status_code})"
-        except (httpx.HTTPError, ValueError):
-            source_status["remoteok"] = "skipped (unreachable)"
+        async def _fetch_arbeitnow() -> tuple[str, list[JobCreate]]:
+            try:
+                resp = await client.get(_assert_allowed_url("https://www.arbeitnow.com/api/job-board-api"))
+                if resp.status_code == 200:
+                    return "ok", _parse_arbeitnow_json(resp.json(), keyword_list, allowed_modes)
+                return f"skipped (HTTP {resp.status_code})", []
+            except (httpx.HTTPError, ValueError):
+                return "skipped (unreachable)", []
 
-        try:
-            arb_resp = await client.get(_assert_allowed_url("https://www.arbeitnow.com/api/job-board-api"))
-            if arb_resp.status_code == 200:
-                arb_hits = _add_unique(_parse_arbeitnow_json(arb_resp.json(), keyword_list, allowed_modes))
-                source_status["arbeitnow"] = f"ok ({arb_hits} matched)"
-            else:
-                source_status["arbeitnow"] = f"skipped (HTTP {arb_resp.status_code})"
-        except (httpx.HTTPError, ValueError):
-            source_status["arbeitnow"] = "skipped (unreachable)"
+        internshala_tasks = [_fetch_internshala_page(u, j, k) for u, j, k in targets]
+        all_results = await asyncio.gather(
+            *internshala_tasks,
+            _fetch_remoteok(),
+            _fetch_arbeitnow(),
+            return_exceptions=True,
+        )
+
+        internshala_results = all_results[: len(internshala_tasks)]
+        rok_res = all_results[len(internshala_tasks)]
+        arb_res = all_results[len(internshala_tasks) + 1]
+
+        internshala_hits = 0
+        for res in internshala_results:
+            if isinstance(res, list):
+                internshala_hits += _add_unique(res)
+        source_status["internshala"] = f"ok ({internshala_hits} matched)"
+
+        if isinstance(rok_res, tuple):
+            status_str, items = rok_res
+            rok_hits = _add_unique(items)
+            source_status["remoteok"] = f"ok ({rok_hits} matched)" if status_str == "ok" else status_str
+        else:
+            source_status["remoteok"] = "skipped (error)"
+
+        if isinstance(arb_res, tuple):
+            status_str, items = arb_res
+            arb_hits = _add_unique(items)
+            source_status["arbeitnow"] = f"ok ({arb_hits} matched)" if status_str == "ok" else status_str
+        else:
+            source_status["arbeitnow"] = "skipped (error)"
 
     return collected, source_status

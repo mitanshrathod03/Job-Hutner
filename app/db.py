@@ -17,6 +17,8 @@ def get_db_path() -> Path:
     env_path = os.environ.get("JOB_HUNTER_DB")
     if env_path:
         return Path(env_path)
+    if os.environ.get("VERCEL") or not os.access(DEFAULT_DB_PATH.parent, os.W_OK):
+        return Path("/tmp/job_hunter.db")
     return DEFAULT_DB_PATH
 
 

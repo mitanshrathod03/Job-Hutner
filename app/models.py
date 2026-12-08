@@ -149,7 +149,7 @@ class ScrapeRequest(BaseModel):
     )
     city: str = Field(default="All India", min_length=1, max_length=50)
     min_stipend: int = Field(default=8000, ge=0, le=500_000)
-    max_pages: int = Field(default=4, ge=1, le=5)
+    max_pages: int = Field(default=2, ge=1, le=5)
 
     @field_validator("query", "city", mode="before")
     @classmethod
