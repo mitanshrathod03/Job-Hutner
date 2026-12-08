@@ -275,3 +275,17 @@ def test_demo_mode_blocks_destructive_writes(client: TestClient, monkeypatch):
 
     monkeypatch.setattr("app.main.scrape_live_jobs", empty_scrape)
     assert client.post("/api/scrape", json={"query": "python", "max_pages": 2}).status_code == 200
+
+
+def test_vercel_db_fallback_and_special_keyword_slugs(monkeypatch):
+    from pathlib import Path
+    from app.db import get_db_path
+    from app.scraper import _slugify
+
+    monkeypatch.delenv("JOB_HUNTER_DB", raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    assert get_db_path() == Path("/tmp/job_hunter.db")
+
+    assert _slugify("C++") == "c-plus-plus"
+    assert _slugify("UI/UX") == "ui-ux"
+    assert _slugify("Data Analyst") == "data-analyst"
